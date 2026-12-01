@@ -6,6 +6,7 @@ import time
 import urllib.request
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from imageio_ffmpeg import get_ffmpeg_exe
 
 out = Path("demo")
 out.mkdir(exist_ok=True)
@@ -26,7 +27,6 @@ try:
         context = browser.new_context(viewport={"width": 1440, "height": 900}, record_video_dir=str(out), record_video_size={"width":1440,"height":900})
         page = context.new_page()
         page.goto("http://127.0.0.1:8000")
-        page.locator("#status").get_by_text("Connected", exact=False).count()
         page.wait_for_function("document.getElementById('status').textContent.startsWith('Connected')")
         page.screenshot(path=str(out/"01-dashboard.png"))
         def caption(message, seconds):
@@ -37,6 +37,7 @@ try:
         page.locator("#graph").scroll_into_view_if_needed()
         caption("Relate supplies the connected graph. Parameterized Cypher queries expand the dependency paths, bounded by the selected depth.", 12)
         page.locator("#items").scroll_into_view_if_needed()
+        page.evaluate("document.getElementById('demo-caption')?.remove()")
         page.screenshot(path=str(out/"02-evidence.png"))
         caption("Each impacted artifact has an evidence path. Tests and controls are flagged for review; the example data is synthetic.", 12)
         page.evaluate("window.scrollTo(0,0)")
@@ -44,6 +45,7 @@ try:
         page.locator("button").click()
         page.wait_for_function("document.getElementById('status').textContent.includes('Require step-up authentication')")
         page.locator("#graph").scroll_into_view_if_needed()
+        page.evaluate("document.getElementById('demo-caption')?.remove()")
         page.screenshot(path=str(out/"03-step-up.png"))
         caption("Switching to step-up authentication reveals a different impact graph. The results come from the actual embedded database.", 12)
         page.evaluate("window.scrollTo(0,0)")
@@ -52,7 +54,7 @@ try:
         context.close()
         browser.close()
         source = Path(video.path())
-        subprocess.run(["ffmpeg","-y","-i",str(source),"-c:v","libx264","-pix_fmt","yuv420p","-crf","22","-movflags","+faststart",str(out/"impacttrace-demo.mp4")],check=True)
+        subprocess.run([get_ffmpeg_exe(),"-y","-i",str(source),"-c:v","libx264","-pix_fmt","yuv420p","-crf","22","-movflags","+faststart",str(out/"impacttrace-demo.mp4")],check=True)
 finally:
     server.terminate()
     server.wait(timeout=10)
