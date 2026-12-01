@@ -1,0 +1,40 @@
+name: Publish synthetic Relate store
+on:
+  push:
+    paths:
+      - '.github/workflows/store.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - name: Create and verify synthetic graph
+        run: |
+          python -m unittest -v
+          python - <<'PY'
+          import app, relate
+          c = app.open_graph()
+          c.close()
+          assert app.STORE.is_file()
+          c = relate.connect(str(app.STORE), read_only=True)
+          assert len(app.catalog(c)) == 15
+          assert 'L1' in {i['id'] for i in app.impact(c, 'R1', 4)['items']}
+          c.close()
+          print('Verified persisted graph:', app.STORE, app.STORE.stat().st_size, 'bytes')
+          PY
+      - name: Commit verified synthetic database
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f data/impact.rl
+          if ! git diff --cached --quiet; then
+            git commit -m "Include verified synthetic Relate single-file store"
+            git push origin HEAD:main
+          fi
